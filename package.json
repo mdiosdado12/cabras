@@ -1,0 +1,9 @@
+{
+  "name": "cabras",
+  "version": "1.18.0",
+  "description": "Juego de subastas con cabras para jugar con amigos desde el móvil",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js", "test": "node --test test/*.test.js" }
+}

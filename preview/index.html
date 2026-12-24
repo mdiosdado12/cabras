@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cabras en el móvil</title>
+<meta name="claude:search" content="Vista previa del juego Cabras dentro de un móvil dibujado. Se puede jugar de verdad, saltar a cualquier pantalla con datos de ejemplo y cambiar el tamaño del teléfono. Sirve para revisar el diseño y pedir retoques.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#dcd9e2;color:#1d1a2b;font:500 16px/1.4 Figtree,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+nav{display:flex;gap:8px;overflow-x:auto;padding:12px 16px;flex:none}
+button{font:inherit;font-weight:700;flex:none;min-height:44px;border:0;border-radius:12px;padding:8px 14px;background:#fff;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#1d1a2b;color:#fff}
+:focus-visible{outline:3px solid #dc3022;outline-offset:2px}
+#sizes{padding-top:0}
+#desk{flex:1;min-height:0;position:relative;overflow:hidden}
+#phone{position:absolute;left:50%;top:0;transform-origin:0 0;background:#1d1a2b;border-radius:52px;padding:44px 12px 28px;box-shadow:0 14px 0 -4px #b9b4c4}
+#phone::before{content:"";position:absolute;top:17px;left:50%;width:90px;height:10px;margin-left:-45px;border-radius:5px;background:#45405a}
+iframe{display:block;border:0;border-radius:14px;background:#ffc62b}
+/* en un móvil de verdad no hace falta dibujar otro */
+@media(max-width:560px){#sizes{display:none}#phone{position:static;transform:none!important;padding:0;border-radius:0;height:100%;box-shadow:none}#phone::before{display:none}iframe{width:100%!important;height:100%!important;border-radius:0}}
+</style>
+</head>
+<body>
+<nav id="screens" aria-label="Pantallas"></nav>
+<nav id="sizes" aria-label="Tamaño del móvil"></nav>
+<div id="desk"><div id="phone"><iframe id="app" src="cabras.html" title="Cabras"></iframe></div></div>
+<script>
+{
+  const $ = (i) => document.getElementById(i), frame = $('app'), phone = $('phone');
+  const screens = [['inicio', 'Inicio'], ['preparar', 'Preparar'], ['ruleta', 'Ruleta'], ['puja', '¿Quién?'], ['precio', '¿Cuánto?'], ['adjudicado', 'Adjudicado'], ['comparar', '¿Quién pierde?'], ['final', 'Hidalgo']];
+  const sizes = [['iPhone', 390, 844], ['Android', 412, 892], ['Móvil pequeño', 360, 640]];
+  const row = (id, list, pick) => { $(id).innerHTML = list.map(([k, t], i) => `<button data-i="${i}" aria-pressed="${!i}">${id === 'sizes' ? k : t}</button>`).join('');
+    $(id).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; for (const x of $(id).children) x.setAttribute('aria-pressed', x === b); pick(list[b.dataset.i]); }; };
+  const fit = () => { const w = frame.offsetWidth + 24, h = frame.offsetHeight + 72, d = $('desk'), s = Math.min(1, (d.clientHeight - 18) / h, (d.clientWidth - 24) / w); phone.style.transform = `scale(${s}) translateX(-50%)`; };
+  const size = ([, w, h]) => { frame.style.width = w + 'px'; frame.style.height = h + 'px'; fit(); };
+  row('screens', screens, ([k]) => frame.contentWindow.postMessage({ pantalla: k }, '*'));
+  row('sizes', sizes, size);
+  size(sizes[0]); addEventListener('resize', fit);
+}
+</script>
+</body>
+</html>
