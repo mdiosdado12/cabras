@@ -20,3 +20,7 @@ writeFileSync(new URL('dist/preview/cabras.html', import.meta.url), html.replace
 mkdirSync(new URL('dist/online/', import.meta.url), { recursive: true });
 writeFileSync(new URL('dist/online/index.html', import.meta.url), read(new URL('preview/online.html', import.meta.url), 'utf8').replace('/*JUEGO*/', () => f('game.js').replace(/^export /gm, '')));
 writeFileSync(new URL('dist/online/movil.html', import.meta.url), html.replace(search, '').replace('globalThis.CABRAS_SOLO = true;', () => read(new URL('preview/red.js', import.meta.url), 'utf8')));
+
+// Para la app de Android: lo mismo, pero con salas en el servidor.
+const server = process.env.CABRAS_SERVIDOR ?? 'https://cabras.onrender.com';
+writeFileSync(new URL('dist/app.html', import.meta.url), html.replace('globalThis.CABRAS_SOLO = true;', () => `globalThis.CABRAS_SERVIDOR = ${JSON.stringify(server)};`));

@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 node build.js
 B=$(mktemp -d); JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
-mkdir -p "$B/assets" "$B/classes"; cp dist/cabras.html "$B/assets/"
+mkdir -p "$B/assets" "$B/classes"; cp dist/app.html "$B/assets/cabras.html"
 javac -nowarn --release 8 -cp "$JAR" -d "$B/classes" android/src/app/cabras/Main.java
 dalvik-exchange --dex --min-sdk-version=26 --output="$B/classes.dex" "$B/classes"
 aapt package -f -M android/AndroidManifest.xml -S android/res -A "$B/assets" -I "$JAR" -F "$B/a.apk"

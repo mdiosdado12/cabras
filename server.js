@@ -38,6 +38,9 @@ function enter(code, room, name) {
 }
 
 async function api(req, res, url) {
+  // La app de Android llama desde fuera de la web. No hay cookies: cada petición lleva su propia clave de sala.
+  res.setHeader('access-control-allow-origin', '*');
+  if (req.method === 'OPTIONS') return res.writeHead(204, { 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'POST', 'access-control-max-age': '86400' }).end();
   if (url.pathname === '/api/eventos') {
     const room = rooms.get(url.searchParams.get('sala')), id = room?.tokens.get(url.searchParams.get('token'));
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
@@ -87,7 +90,7 @@ async function file(res, pathname) {
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
-    if (url.pathname === '/salud') return res.end('ok');
+    if (url.pathname === '/salud') return res.writeHead(200, { 'access-control-allow-origin': '*' }).end('ok');
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     await file(res, url.pathname);
   } catch (e) {

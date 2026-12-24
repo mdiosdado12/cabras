@@ -3,6 +3,8 @@ import { qrSvg } from './qr.js';
 
 // La versión de un solo archivo (APK y página suelta) no tiene servidor.
 const SOLO = !!globalThis.CABRAS_SOLO;
+// La app de Android lleva la página dentro y habla con el servidor por su dirección; en la web es el mismo sitio.
+const SERVER = globalThis.CABRAS_SERVIDOR ?? '';
 // La página de pruebas con varios móviles sustituye la red por mensajes entre ventanas.
 const RED = globalThis.CABRAS_RED;
 let L = null; // partida en este móvil; null si se juega en línea
@@ -19,12 +21,15 @@ const num = (x) => `<span class="num">${x.n}</span>`;
 const store = { get(k) { try { return JSON.parse(localStorage.getItem((RED?.id ?? '') + k)); } catch { return null; } }, set(k, v) { k = (RED?.id ?? '') + k; try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 let session = store.get('cabras-sala'), S = null, es = null, endsAt = 0, screen = '', choice = {}, wake = null, install = null, toastTimer;
 
-function toast(m) { const t = $('toast'); t.textContent = m; t.className = 'on'; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.className = ''), 2800); }
+function toast(m, ms = 2800) { const t = $('toast'); t.textContent = m; t.className = 'on'; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.className = ''), ms); }
 async function post(path, data) {
   if (RED) return RED.post(path, data);
   let r, j;
-  try { r = await fetch('/api/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }); j = await r.json(); }
+  // El servidor gratuito se duerme: si tarda, se avisa.
+  const slow = path === 'accion' ? 0 : setTimeout(() => toast('Despertando el servidor. Puede tardar un minuto…', 60e3), 2500);
+  try { r = await fetch(SERVER + '/api/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }); j = await r.json(); }
   catch { throw new Error('Sin conexión. Inténtalo otra vez.'); }
+  finally { if (slow) { clearTimeout(slow); $('toast').className = ''; } }
   if (!r.ok) throw new Error(j.error);
   return j;
 }
@@ -39,12 +44,12 @@ function connect() {
   es?.close();
   const got = (v) => { const old = S; S = v; endsAt = performance.now() + (S.ms ?? 0); render(old); };
   if (RED) { es = RED.listen(session, got, leave); return; }
-  es = new EventSource(`/api/eventos?sala=${session.code}&token=${session.token}`);
+  es = new EventSource(`${SERVER}/api/eventos?sala=${session.code}&token=${session.token}`);
   es.onmessage = (e) => got(JSON.parse(e.data));
   es.addEventListener('fuera', () => leave('Ya no estás en la sala.'));
   es.onerror = () => { if (es.readyState === 2) setTimeout(() => session && connect(), 1500); };
 }
-const setHash = (h) => { if (!RED) history.replaceState(null, '', h || '/'); };
+const setHash = (h) => { if (!RED && !SERVER) history.replaceState(null, '', h || '/'); };
 function leave(msg) {
   es?.close(); es = S = session = null; screen = ''; store.set('cabras-sala', null);
   setHash(''); wake?.release?.().catch(() => {}); wake = null;
@@ -170,7 +175,7 @@ function home() {
     return;
   }
   const invited = /^#[a-z]{4}$/i.test(location.hash) ? location.hash.slice(1).toUpperCase() : '';
-  const ios = /iphone|ipad/i.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode:standalone)').matches;
+  const ios = /iphone|ipad/i.test(navigator.userAgent), standalone = SERVER || navigator.standalone || matchMedia('(display-mode:standalone)').matches;
   app.innerHTML = `<div class="poster">${HERO}${LOGO}</div>
   <div class="stack">
     <div><label for="name">Tu nombre</label><input id="name" maxlength="14" autocomplete="nickname" enterkeyhint="done" value="${esc(store.get('cabras-nombre') ?? '')}"></div>
@@ -201,7 +206,7 @@ async function enter(path, data) {
 }
 
 // ---------- pantallas ----------
-const inviteUrl = () => `${RED ? 'https://cabras.example' : location.origin}/#${session.code}`;
+const inviteUrl = () => `${RED ? 'https://cabras.example' : SERVER || location.origin}/#${session.code}`;
 const SHELL = {
   lobby: () => `<div class="stack">
     ${L ? '<h1 style="font-size:2.5rem">Preparar partida</h1>' : `<h1 class="sr">Sala</h1><div class="ticket"><div><p>Código de la sala</p><div class="big">${esc(session.code)}</div></div><button data-do="share">Invitar</button></div>${S.host === S.me ? `<div class="scan">${qrSvg(inviteUrl())}<p>${RED ? 'Este código es de muestra: en la prueba, entra escribiendo las letras.' : 'Que lo escaneen con la cámara del móvil. También vale entrar en la web y escribir el código.'}</p></div>` : ''}`}
@@ -433,10 +438,12 @@ const DO = {
   buyer: (d) => { buyer = d.id ?? null; if (buyer && buyer === S.turn && !P(buyer).goats) return act('assign', { id: buyer, price: 0 }); table(S); scrollTo(0, 0); },
   assign: (d) => act('assign', { id: buyer, price: +d.n }),
   create: () => enter('crear', {}),
+  forget: () => leave(),
   nohash: () => { setHash(''); home(); },
   install: async () => { if (install) { install.prompt(); install = null; $('install').hidden = true; } else $('iosHelp').hidden = false; },
   share: async () => {
     const url = inviteUrl(), text = `Entra en mi sala de Cabras. Código: ${session.code}`;
+    if (globalThis.Movil) return globalThis.Movil.compartir(`${text}\n${url}`);
     if (navigator.share) return navigator.share({ title: 'Cabras', text, url }).catch(() => {});
     try { await navigator.clipboard.writeText(url); toast('Enlace copiado.'); } catch { toast(url); }
   },
@@ -456,9 +463,14 @@ document.addEventListener('click', async (e) => {
   try { await (f ? f(b.dataset) : act(b.dataset.do)); } finally { b.disabled = false; if (!document.activeElement || document.activeElement === document.body) app.focus({ preventScroll: true }); }
 });
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); install = e; if ($('install')) $('install').hidden = false; });
-if (!SOLO && !RED) { addEventListener('hashchange', () => { if (!session && !L) home(); }); navigator.serviceWorker?.register('/sw.js').catch(() => {}); }
+if (!SOLO && !RED) fetch(SERVER + '/salud').catch(() => {});
+if (!SOLO && !RED && !SERVER) { addEventListener('hashchange', () => { if (!session && !L) home(); }); navigator.serviceWorker?.register('/sw.js').catch(() => {}); }
 
 if (SOLO || RED) session = null;
 if (RED) { document.documentElement.style.scrollbarWidth = 'none'; pref.sonido &&= RED.id === 'movil1-'; globalThis.CABRAS_ENTRA = (x) => { session = x; L = S = null; screen = ''; connect(); }; }
 if (session && location.hash && location.hash.slice(1).toUpperCase() !== session.code) { session = null; }
-if (session) { connect(); keepAwake(); } else home();
+if (session) {
+  // Al volver a abrirla con una sala a medias, se ve algo hasta que conteste el servidor.
+  app.innerHTML = '<div class="end"><h1>Volviendo a tu sala</h1><p role="status">Si el servidor estaba dormido, puede tardar un minuto.</p></div><div class="foot"><button data-do="forget">Ir al inicio</button></div>';
+  connect(); keepAwake();
+} else home();
