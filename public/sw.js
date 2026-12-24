@@ -1,5 +1,5 @@
 // Red primero; la copia guardada solo se usa si no hay conexión.
-const CACHE = 'cabras-24';
+const CACHE = 'cabras-25';
 const FILES = ['/', '/app.js', '/game.js', '/qr.js', '/grito.mp3', '/style.css', '/icon-192.png', '/fonts/lilita-one-latin-400-normal.woff2', '/fonts/figtree-latin-wght-normal.woff2'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); });
 self.addEventListener('activate', (e) => e.waitUntil(clients.claim()));

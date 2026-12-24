@@ -305,7 +305,8 @@ function announce(old) {
   else if (S.phase === 'bid' && old.phase === 'spin') { beep(523, 0.15); beep(784, 0.3, 0.14, 'triangle', 0.13); }
   else if (S.phase === 'bid' && (S.bid?.amount ?? 0) > (old.bid?.amount ?? 0)) beep(440 + 25 * S.bid.amount, 0.14);
 }
-const title = (x) => `<h1 class="${x.name.length > 28 ? 'long' : ''}"><span class="ball">${x.n}</span>${esc(x.name)}</h1>`;
+// Manda el nombre, tan grande como quepa; el número solo sirve para situarse en la ruleta.
+const title = (x) => { const n = x.name.length; return `<div class="plate"><h1 style="--w:${Math.max(4, ...x.name.split(/[\s-]+/).map((w) => w.length))};--top:${n > 40 ? 1.75 : n > 28 ? 2.125 : n > 16 ? 2.75 : 4.25}rem">${esc(x.name)}</h1><small>Número ${x.n}</small></div>`; };
 
 // ---------- adjudicado ----------
 // La cabra se zampa el papel con el número: se cuela por la boca mientras mastica.
